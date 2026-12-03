@@ -1,0 +1,13 @@
+# Carpeta icons/
+
+Aquí van los iconos PNG de las apps del manifest.
+
+- Un archivo por app, nombrado con su `packageName`, por ejemplo:
+  `com.ejemplo.tv1.png`
+- Formato recomendado: PNG, 512×512 px, fondo transparente o sólido.
+- El Panel Admin extrae el icono de cada APK y lo sube aquí automáticamente
+  al registrar la app; no hace falta hacerlo a mano.
+- Si una app no tiene icono aquí, el Instalador muestra un icono genérico.
+
+Este archivo `.gitkeep` solo existe para que Git conserve la carpeta vacía.
+Se puede borrar cuando haya iconos reales.
