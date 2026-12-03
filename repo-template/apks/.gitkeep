@@ -1,0 +1,15 @@
+# Carpeta apks/
+
+Aquí van los archivos APK que distribuye el Instalador.
+
+- Un archivo por versión de cada app, por ejemplo:
+  `tv-ejemplo-1-v1.2.0.apk`
+- El nombre del archivo **no identifica** a la app: lo que manda es el
+  `packageName` dentro del APK y en `manifest.json`. Una actualización puede
+  tener otro nombre de archivo y seguirá siendo la misma app.
+- No subas aquí APK sin registrarlos en `manifest.json`: el Instalador solo
+  instala lo que está en el manifest.
+- No subas tokens, claves de firma ni keystores a esta carpeta (ni al repo).
+
+Este archivo `.gitkeep` solo existe para que Git conserve la carpeta vacía.
+Se puede borrar cuando haya APK reales.
