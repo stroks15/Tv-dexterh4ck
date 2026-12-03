@@ -1,0 +1,24 @@
+# .gitattributes — repo stroks15/Apk-instalacion
+#
+# Los APK son binarios: sin esta regla Git intentaría tratarlos como texto
+# (diffs inútiles, riesgo de corromperlos con conversiones de fin de línea).
+# La línea de abajo es suficiente para este proyecto. Git LFS es OPCIONAL
+# y solo conviene si los APK son muy grandes o muy frecuentes (ver nota).
+
+*.apk binary
+*.aab binary
+*.png binary
+
+# --- Git LFS (OPCIONAL, desactivado por defecto) ---
+# Si los APK superan ~50-100 MB o se suben muchas versiones, GitHub puede
+# rechazar pushes grandes y el repo se vuelve pesado de clonar. En ese caso:
+#   1. Instala Git LFS: https://git-lfs.com
+#   2. Sustituye la línea "*.apk binary" de arriba por:
+#        *.apk filter=lfs diff=lfs merge=lfs -text
+#   3. Ejecuta: git lfs install && git lfs track "*.apk"
+#   4. Haz commit de .gitattributes y vuelve a subir los APK.
+# OJO: con LFS, las URL raw.githubusercontent.com devuelven un puntero LFS,
+# no el APK real, salvo que el cliente siga la redirección al almacenamiento
+# LFS. El Instalador descarga con OkHttp, que sí sigue redirecciones, pero
+# hay que probar la descarga real antes de confiar en LFS en producción.
+# Para empezar, NO uses LFS: deja "*.apk binary".
