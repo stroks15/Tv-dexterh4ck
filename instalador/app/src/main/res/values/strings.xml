@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Instalador</string>
+
+    <string name="channel_monitor_name">Monitoreo de apps</string>
+    <string name="channel_monitor_desc">Servicio persistente que vigila el repositorio de apps</string>
+    <string name="channel_alerts_name">Apps nuevas y actualizaciones</string>
+    <string name="channel_alerts_desc">Avisos instantáneos cuando hay una app nueva o una actualización</string>
+
+    <string name="monitor_running">Vigilando el repositorio de apps</string>
+
+    <string name="notify_new_title">Nueva app disponible: %1$s</string>
+    <string name="notify_update_title">Actualización disponible: %1$s (%2$s)</string>
+    <string name="notify_body">%1$s · versión %2$s. Pulsa para instalar.</string>
+
+    <string name="action_install">Instalar</string>
+    <string name="action_update">Actualizar</string>
+    <string name="action_close">Cerrar</string>
+    <string name="open_settings">Abrir ajustes</string>
+
+    <string name="install_permission_title">Permiso para instalar apps</string>
+    <string name="install_permission_body">Para instalar las apps del repositorio, permite a Instalador instalar apps desconocidas. En Ajustes, activa «Permitir desde esta fuente» y vuelve aquí.</string>
+</resources>
