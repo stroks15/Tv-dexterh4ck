@@ -1,0 +1,178 @@
+package com.stroks.instalador.ui
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Button
+import androidx.tv.material3.ButtonDefaults
+import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import androidx.tv.material3.darkColorScheme
+
+/** Paleta oscura, legible a 3 metros. */
+val BackgroundDark = Color(0xFF0B0B0F)
+val SurfaceDark = Color(0xFF1A1A22)
+val SurfaceMuted = Color(0xFF26262F)
+val TextPrimary = Color(0xFFF5F5F5)
+val TextSecondary = Color(0xFFB0B0BC)
+val FocusYellow = Color(0xFFFFC107)
+val AccentGreen = Color(0xFF4CAF50)
+val AccentOrange = Color(0xFFFF9800)
+val AccentRed = Color(0xFFF44336)
+
+private val TvDarkColors = darkColorScheme(
+    primary = FocusYellow,
+    secondary = AccentGreen,
+    background = BackgroundDark,
+    surface = SurfaceDark,
+    onBackground = TextPrimary,
+    onSurface = TextPrimary
+)
+
+private val TvTypography = androidx.tv.material3.Typography(
+    headlineLarge = TextStyle(
+        fontSize = 36.sp, fontWeight = FontWeight.Bold, color = TextPrimary
+    ),
+    headlineMedium = TextStyle(
+        fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TextPrimary
+    ),
+    titleLarge = TextStyle(
+        fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TextPrimary
+    ),
+    titleMedium = TextStyle(
+        fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary
+    ),
+    bodyLarge = TextStyle(
+        fontSize = 20.sp, fontWeight = FontWeight.Normal, color = TextPrimary
+    ),
+    bodyMedium = TextStyle(
+        fontSize = 20.sp, fontWeight = FontWeight.Normal, color = TextSecondary
+    ),
+    labelLarge = TextStyle(
+        fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary
+    )
+)
+
+@Composable
+fun InstaladorTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = TvDarkColors,
+        typography = TvTypography,
+        content = {
+            Box(
+                modifier = Modifier.background(BackgroundDark)
+            ) { content() }
+        }
+    )
+}
+
+/**
+ * Botón para TV: foco visible con borde amarillo de 4dp y escala 1.05,
+ * navegable con D-pad (focusable).
+ */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+fun TvButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val scale by animateFloatAsState(if (isFocused) 1.05f else 1f, label = "tvButtonScale")
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        interactionSource = interactionSource,
+        modifier = modifier
+            .scale(scale)
+            .focusable(enabled = enabled)
+            .then(
+                if (isFocused) {
+                    Modifier.border(
+                        BorderStroke(4.dp, FocusYellow),
+                        RoundedCornerShape(12.dp)
+                    )
+                } else Modifier
+            ),
+        colors = ButtonDefaults.colors(
+            containerColor = if (isFocused) FocusYellow else SurfaceMuted,
+            contentColor = if (isFocused) Color.Black else TextPrimary,
+            disabledContainerColor = SurfaceMuted,
+            disabledContentColor = TextSecondary
+        )
+    ) {
+        Text(
+            text = text,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        )
+    }
+}
+
+/**
+ * Barra de progreso propia (no depende de la firma de
+ * LinearProgressIndicator de tv-material, que varía entre versiones):
+ * progress 0f..1f, o null para indeterminada.
+ */
+@Composable
+fun TvProgressBar(
+    progress: Float?,
+    modifier: Modifier = Modifier
+) {
+    val fraction = (progress ?: 0.3f).coerceIn(0f, 1f)
+    Box(
+        modifier = modifier
+            .height(12.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(SurfaceMuted)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(fraction)
+                .height(12.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(FocusYellow)
+        )
+    }
+}
+
+/** Modificador de foco compartido para tarjetas/filas: borde + escala. */
+@Composable
+fun Modifier.tvFocusable(
+    isFocused: Boolean
+): Modifier {
+    val scale by animateFloatAsState(if (isFocused) 1.05f else 1f, label = "tvFocusScale")
+    return this
+        .scale(scale)
+        .then(
+            if (isFocused) {
+                Modifier.border(
+                    BorderStroke(4.dp, FocusYellow),
+                    RoundedCornerShape(16.dp)
+                )
+            } else Modifier
+        )
+}
