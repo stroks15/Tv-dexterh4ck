@@ -9,17 +9,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -45,10 +41,7 @@ fun AppsListScreen(
     state: AdminUiState,
     login: String?,
     onRefresh: () -> Unit,
-    onUpload: () -> Unit,
-    onHistory: () -> Unit,
     onDelete: (AppEntry) -> Unit,
-    onLogout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var toDelete by remember { mutableStateOf<AppEntry?>(null) }
@@ -62,17 +55,7 @@ fun AppsListScreen(
                     if (!canWrite) Text("⚠ Tu token no tiene permiso de escritura (push).", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
             }
-            Row {
-                IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "Actualizar") }
-                IconButton(onClick = onHistory) { Icon(Icons.Default.History, contentDescription = "Historial") }
-                IconButton(onClick = onLogout) { Text("Salir") }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Button(onClick = onUpload, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.Upload, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text("Subir APK")
+            IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "Actualizar") }
         }
         Spacer(Modifier.height(12.dp))
 
@@ -126,7 +109,7 @@ private fun AppRow(app: AppEntry, onDelete: () -> Unit) {
                 Text(app.appName, style = MaterialTheme.typography.titleMedium)
                 Text(app.packageName, style = MaterialTheme.typography.bodySmall)
                 Text("v${app.versionName} (${app.versionCode})", style = MaterialTheme.typography.bodyMedium)
-                Text("Actualizada: ${app.updatedAt}", style = MaterialTheme.typography.bodySmall)
+                Text("Actualizada: ${formatIsoDate(app.updatedAt)}", style = MaterialTheme.typography.bodySmall)
                 Text("SHA-256: ${app.sha256.take(16)}…", style = MaterialTheme.typography.bodySmall)
             }
             IconButton(onClick = onDelete) {

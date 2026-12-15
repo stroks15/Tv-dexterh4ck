@@ -46,7 +46,6 @@ fun UploadScreen(
     onSelectExisting: (AppEntry) -> Unit,
     onConfirmSignature: () -> Unit,
     onUpload: () -> Unit,
-    onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showSignatureDialog by remember { mutableStateOf(false) }
@@ -84,7 +83,7 @@ fun UploadScreen(
                     Text(info.appName, style = MaterialTheme.typography.titleLarge)
                     Text(info.packageName, style = MaterialTheme.typography.bodyMedium)
                     Text("v${info.versionName} (${info.versionCode})", style = MaterialTheme.typography.bodyMedium)
-                    Text("Tamaño: ${info.sizeBytes / 1024} KB · ${info.fileName}", style = MaterialTheme.typography.bodySmall)
+                    Text("Tamaño: ${formatSizeMb(info.sizeBytes)} · ${info.fileName}", style = MaterialTheme.typography.bodySmall)
                     Text("SHA-256: ${info.sha256.take(24)}…", style = MaterialTheme.typography.bodySmall)
                     info.signatureSha256?.let { Text("Firma: ${it.take(24)}…", style = MaterialTheme.typography.bodySmall) }
                 }
@@ -159,11 +158,15 @@ fun UploadScreen(
             when (val upload = state.uploadState) {
                 is UploadState.Running -> {
                     Text(upload.step)
+                    Spacer(Modifier.height(8.dp))
+                    // Sin porcentaje inventado: la subida va en un solo
+                    // PUT con la APK en base64 y Retrofit no reporta los
+                    // bytes enviados, así que la barra es indeterminada
+                    // y el paso actual dice en qué punto va.
                     upload.progress?.let {
-                        Spacer(Modifier.height(8.dp))
                         LinearProgressIndicator(progress = { it.fraction }, modifier = Modifier.fillMaxWidth())
                         Text("${it.percent}%")
-                    } ?: CircularProgressIndicator()
+                    } ?: LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
                 is UploadState.Success -> {
                     Text("✓ Subido: ${upload.entry.appName} v${upload.entry.versionName}. Ya aparece en el cliente.", color = MaterialTheme.colorScheme.primary)
@@ -178,8 +181,6 @@ fun UploadScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(if (state.isUpdate) "Actualizar app" else "Subir como app nueva") }
         }
-        Spacer(Modifier.height(16.dp))
-        TextButton(onClick = onBack) { Text("Volver a la lista") }
     }
 
     if (showSignatureDialog) {

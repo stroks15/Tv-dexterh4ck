@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -22,7 +21,6 @@ import com.stroks.admin.model.VersionHistoryEntry
 fun HistoryScreen(
     commits: List<ManifestCommit>,
     localHistory: List<VersionHistoryEntry>,
-    onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize().padding(16.dp)) {
@@ -38,7 +36,7 @@ fun HistoryScreen(
                     Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                         Column(Modifier.padding(12.dp)) {
                             Text(commit.message, style = MaterialTheme.typography.titleSmall)
-                            Text("${commit.date} · ${commit.author}", style = MaterialTheme.typography.bodySmall)
+                            Text("${formatIsoDate(commit.date)} · ${commit.author}", style = MaterialTheme.typography.bodySmall)
                             Text(commit.sha.take(7), style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -55,13 +53,12 @@ fun HistoryScreen(
                     Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                         Column(Modifier.padding(12.dp)) {
                             Text("${entry.appName} v${entry.versionName} (${entry.versionCode})", style = MaterialTheme.typography.titleSmall)
-                            Text("${entry.packageName} · ${entry.updatedAt}", style = MaterialTheme.typography.bodySmall)
+                            Text("${entry.packageName} · ${formatIsoDate(entry.updatedAt)}", style = MaterialTheme.typography.bodySmall)
                             Text("SHA-256: ${entry.sha256.take(16)}…", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
             }
         }
-        TextButton(onClick = onBack) { Text("Volver") }
     }
 }
