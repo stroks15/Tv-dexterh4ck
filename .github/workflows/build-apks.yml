@@ -1,0 +1,78 @@
+# build-apks.yml — Compila Instalador y Panel Admin en GitHub Actions
+# Repo destino: stroks15/Tv-dexterh4ck
+# Ruta en el repo: .github/workflows/build-apks.yml
+#
+# Por qué así y no con Android Studio:
+# - El Instalador y el Admin nunca se han compilado: en este entorno no hay
+#   Android SDK, así que la primera compilación se hace en GitHub Actions.
+# - Ambos proyectos ya traen `gradlew` completo (Gradle 8.7), pero este
+#   workflow compila con el comando `gradle` directamente, instalado con
+#   la acción oficial, para no depender del wrapper en el runner.
+# - Tampoco usa `android-actions/setup-android` (la v3 abandonada fue la
+#   que rompió el primer build de AutoDash): el runner ubuntu-latest ya
+#   trae el Android SDK preinstalado y Gradle lo encuentra por ANDROID_HOME.
+#
+# Resultado: en cada push a main que toque instalador/ o admin/, GitHub
+# genera los dos APK debug y los deja descargables como artefactos
+# (instalador-debug.apk y admin-debug.apk) en la pestaña Actions del run.
+# No publica nada en Releases ni toca Apk-instalacion (el almacén de APKs).
+
+name: Compilar Instalador y Admin
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "instalador/**"
+      - "admin/**"
+      - ".github/workflows/build-apks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Compilar ${{ matrix.project }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: instalador
+            artifact: instalador-debug
+          - project: admin
+            artifact: admin-debug
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Gradle 8.7
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: "8.7"
+
+      - name: Verificar Android SDK del runner
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          ls "$ANDROID_HOME/build-tools" | tail -3
+
+      - name: Compilar APK debug
+        working-directory: ${{ matrix.project }}
+        run: gradle :app:assembleDebug --stacktrace
+
+      - name: Subir APK como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.project }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
