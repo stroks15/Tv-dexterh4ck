@@ -79,26 +79,32 @@ fun LoginScreen(
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Entrar con token") }
 
-        Spacer(Modifier.height(32.dp))
-        Text("Opción 2 — OAuth Device Flow", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Te dará un código para autorizar en github.com/device. " +
-                "Requiere configurar el Client ID de una OAuth App (ver README).",
-            style = MaterialTheme.typography.bodySmall,
-        )
-        Spacer(Modifier.height(12.dp))
-        OutlinedButton(
-            onClick = { onRequestDeviceCode { deviceCode = it } },
-            enabled = !busy,
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text("Autorizar con GitHub (código)") }
 
-        deviceCode?.let { dc ->
-            Spacer(Modifier.height(16.dp))
-            Text("Abre github.com/device e introduce:", style = MaterialTheme.typography.bodyMedium)
-            Text(dc.user_code, style = MaterialTheme.typography.headlineMedium)
-            Text("Esperando autorización…", style = MaterialTheme.typography.bodySmall)
+        // OAuth Device Flow solo si hay un Client ID real configurado:
+        // con el placeholder el botón no puede funcionar y solo confunde.
+        // El código del flujo se conserva en AuthManager.
+        if (!AuthManager.DEVICE_FLOW_CLIENT_ID.contains("PLACEHOLDER")) {
+            Spacer(Modifier.height(32.dp))
+            Text("Opción 2 — OAuth Device Flow", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Te dará un código para autorizar en github.com/device. " +
+                    "Requiere configurar el Client ID de una OAuth App (ver README).",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = { onRequestDeviceCode { deviceCode = it } },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Autorizar con GitHub (código)") }
+
+            deviceCode?.let { dc ->
+                Spacer(Modifier.height(16.dp))
+                Text("Abre github.com/device e introduce:", style = MaterialTheme.typography.bodyMedium)
+                Text(dc.user_code, style = MaterialTheme.typography.headlineMedium)
+                Text("Esperando autorización…", style = MaterialTheme.typography.bodySmall)
+            }
         }
 
         if (busy) {
