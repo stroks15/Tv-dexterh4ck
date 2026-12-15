@@ -21,11 +21,13 @@ data class AppEntry(
     /** URL cruda del icono PNG, p. ej. .../icons/<packageName>.png (puede ser "" si no hay icono). */
     val iconUrl: String = "",
     /** SHA-256 hex (minúsculas) del archivo APK. El cliente lo verifica antes de instalar. */
-    val sha256: String,
+    val sha256: String = "",
     /** ISO-8601 UTC, p. ej. 2026-11-29T21:00:00Z */
-    val updatedAt: String,
-    /** Nombre del archivo dentro de apks/, p. ej. com.ejemplo.app-v12.apk */
-    val fileName: String,
+    val updatedAt: String = "",
+    /** Nombre del archivo dentro de apks/, p. ej. com.ejemplo.app-v12.apk.
+     *  Con valor por defecto: las entradas creadas a mano en el manifest
+     *  del almacén pueden no traerlo y no deben romper la lectura. */
+    val fileName: String = "",
     /** SHA-256 hex de la firma (certificado) con la que se firmó el APK.
      *  Si una actualización trae otra firma, Android NO permitirá actualizar. */
     val signatureSha256: String? = null,
@@ -34,7 +36,7 @@ data class AppEntry(
 @Serializable
 data class ManifestFile(
     val version: Int = 1,
-    val updatedAt: String,
+    val updatedAt: String = "",
     val apps: List<AppEntry> = emptyList(),
 ) {
     fun find(packageName: String): AppEntry? = apps.firstOrNull { it.packageName == packageName }
