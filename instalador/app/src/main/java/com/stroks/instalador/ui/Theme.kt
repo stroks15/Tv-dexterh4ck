@@ -1,3 +1,5 @@
+@file:OptIn(androidx.tv.material3.ExperimentalTvMaterial3Api::class)
+
 package com.stroks.instalador.ui
 
 import androidx.compose.animation.core.animateFloatAsState
