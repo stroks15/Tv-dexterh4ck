@@ -73,13 +73,20 @@ jobs:
         run: |
           # La keystore viaja cifrada en el repo (signing/stable.p12.enc);
           # la contraseña para descifrarla es el secreto SIGNING_KEYSTORE_PASSWORD.
-          if [ -n "$SIGNING_KEYSTORE_PASSWORD" ] && [ -f signing/stable.p12.enc ]; then
-            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in signing/stable.p12.enc -out "$RUNNER_TEMP/stable.p12" -pass env:SIGNING_KEYSTORE_PASSWORD
-            echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/stable.p12" >> "$GITHUB_ENV"
-            echo "Keystore estable preparada"
-          else
-            echo "Sin secreto de firma: se usará la firma debug del runner"
+          # La firma estable es OBLIGATORIA: sin secreto o sin archivo el
+          # job falla, nunca se cae en silencio a la firma debug del
+          # runner (esa APK no se instalaría encima de las anteriores).
+          if [ -z "$SIGNING_KEYSTORE_PASSWORD" ]; then
+            echo "::error::Falta el secreto SIGNING_KEYSTORE_PASSWORD: no se compila sin firma estable."
+            exit 1
           fi
+          if [ ! -f signing/stable.p12.enc ]; then
+            echo "::error::Falta signing/stable.p12.enc en el repo: no se compila sin firma estable."
+            exit 1
+          fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in signing/stable.p12.enc -out "$RUNNER_TEMP/stable.p12" -pass env:SIGNING_KEYSTORE_PASSWORD
+          echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/stable.p12" >> "$GITHUB_ENV"
+          echo "Keystore estable preparada"
 
       - name: Compilar APK debug
         working-directory: ${{ matrix.project }}
@@ -87,12 +94,19 @@ jobs:
           SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: gradle :app:assembleDebug --stacktrace
+        run: gradle :app:assembleDebug -PappVersionCode=${{ github.run_number }} --stacktrace
 
       - name: Huella del certificado de firma
         run: |
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          "$APKSIGNER" verify --print-certs ${{ matrix.project }}/app/build/outputs/apk/debug/app-debug.apk | grep -i "SHA-256 digest" || true
+          DIGEST=$("$APKSIGNER" verify --print-certs ${{ matrix.project }}/app/build/outputs/apk/debug/app-debug.apk | grep -i "SHA-256 digest" | head -1 | awk '{print $NF}' | tr 'A-F' 'a-f')
+          echo "Huella SHA-256 del certificado: $DIGEST"
+          ESPERADA="e86883dcb396c50020731fded73d7ea7844fa66614029fcb996cdc16e0a5b6f0"
+          if [ "$DIGEST" != "$ESPERADA" ]; then
+            echo "::error::La APK no está firmada con la keystore estable (huella $DIGEST, esperada $ESPERADA)."
+            exit 1
+          fi
+          echo "Firma estable verificada"
 
       - name: Subir APK como artefacto
         uses: actions/upload-artifact@v4
