@@ -16,6 +16,7 @@ import retrofit2.http.Header
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
+import java.util.concurrent.TimeUnit
 
 const val GITHUB_OWNER = "stroks15"
 const val GITHUB_REPO = "Apk-instalacion"
@@ -164,6 +165,12 @@ interface GitHubApi {
                 level = HttpLoggingInterceptor.Level.BASIC
             }
             val client = OkHttpClient.Builder()
+                // Timeouts largos: subir una APK va en base64 dentro de un
+                // JSON (18 MB -> ~24 MB) y con los 10 s por defecto de
+                // OkHttp la subida expira en una conexión normal.
+                .connectTimeout(30, TimeUnit.SECONDS)
+                .readTimeout(5, TimeUnit.MINUTES)
+                .writeTimeout(5, TimeUnit.MINUTES)
                 .addInterceptor(logging)
                 .addInterceptor { chain ->
                     val token = tokenProvider()
