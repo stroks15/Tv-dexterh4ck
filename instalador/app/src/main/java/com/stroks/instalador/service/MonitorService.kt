@@ -27,8 +27,8 @@ import kotlinx.coroutines.launch
  * - WorkManager (MonitorWorker) + AlarmManager lo respaldan.
  * - La exclusión de optimización de batería reduce que el sistema lo pare.
  *
- * Bucle: consulta el manifest cada 45 s (30-60 s, configurable en
- * DataStore). Con ETag, un 304 no descarga nada. Al detectar una app
+ * Bucle: consulta el manifest cada 45 s por defecto (configurable
+ * en Ajustes: 30 s, 45 s, 1 min o 5 min, guardado en DataStore). Con ETag, un 304 no descarga nada. Al detectar una app
  * nueva o una actualización que aún no se ha notificado, emite una
  * notificación instantánea de alta prioridad.
  */
@@ -112,7 +112,7 @@ class MonitorService : Service() {
                 } catch (e: Exception) {
                     45L
                 }
-                val intervalMillis = intervalSeconds.coerceIn(30L, 60L) * 1000L
+                val intervalMillis = intervalSeconds.coerceIn(30L, 300L) * 1000L
                 delay(intervalMillis)
                 checkOnce()
             }
