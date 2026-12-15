@@ -21,7 +21,29 @@ android {
         }
     }
 
+    // Firma estable: en GitHub Actions la keystore viene de los secretos
+    // del repo (SIGNING_*), así cada compilación firma igual y la APK nueva
+    // se instala encima de la anterior. Sin esos secretos (build local),
+    // se usa la firma debug normal de Android.
+    val signingKeystorePath = System.getenv("SIGNING_KEYSTORE_PATH")
+    signingConfigs {
+        if (!signingKeystorePath.isNullOrBlank()) {
+            create("stable") {
+                storeFile = file(signingKeystorePath)
+                storePassword = System.getenv("SIGNING_KEYSTORE_PASSWORD")
+                storeType = "PKCS12"
+                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
+                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (!signingKeystorePath.isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("stable")
+            }
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
