@@ -69,10 +69,12 @@ jobs:
 
       - name: Preparar keystore estable desde secretos
         env:
-          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
         run: |
-          if [ -n "$SIGNING_KEYSTORE_BASE64" ]; then
-            echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/stable.p12"
+          # La keystore viaja cifrada en el repo (signing/stable.p12.enc);
+          # la contraseña para descifrarla es el secreto SIGNING_KEYSTORE_PASSWORD.
+          if [ -n "$SIGNING_KEYSTORE_PASSWORD" ] && [ -f signing/stable.p12.enc ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in signing/stable.p12.enc -out "$RUNNER_TEMP/stable.p12" -pass env:SIGNING_KEYSTORE_PASSWORD
             echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/stable.p12" >> "$GITHUB_ENV"
             echo "Keystore estable preparada"
           else
