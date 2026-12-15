@@ -44,6 +44,15 @@ const val GITHUB_MAX_FILE_BYTES = 100L * 1024 * 1024
 fun rawUrl(path: String): String =
     "https://raw.githubusercontent.com/$GITHUB_OWNER/$GITHUB_REPO/$GITHUB_BRANCH/$path"
 
+/**
+ * URL de descarga de una APK. El almacén guarda *.apk con Git LFS y el
+ * link raw devuelve el puntero de texto, no la APK; el servidor media
+ * entrega el archivo real tanto si está en LFS como si es un blob
+ * normal subido por la API. El icono sí puede seguir en raw.
+ */
+fun mediaUrl(path: String): String =
+    "https://media.githubusercontent.com/media/$GITHUB_OWNER/$GITHUB_REPO/$GITHUB_BRANCH/$path"
+
 fun nowIsoUtc(): String {
     val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
     fmt.timeZone = TimeZone.getTimeZone("UTC")
@@ -164,7 +173,7 @@ class GitHubRepository(private val api: GitHubApi) {
                 appName = displayAppName?.takeIf { it.isNotBlank() } ?: info.appName,
                 versionCode = info.versionCode,
                 versionName = info.versionName,
-                apkUrl = rawUrl(apkPath),
+                apkUrl = mediaUrl(apkPath),
                 iconUrl = iconUrl,
                 sha256 = info.sha256,
                 updatedAt = nowIsoUtc(),
