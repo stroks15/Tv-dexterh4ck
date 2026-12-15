@@ -112,7 +112,7 @@ class ManifestRepository(context: Context) {
             fallbackClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful || response.body == null) {
                     return ManifestResult.Error(
-                        "Manifest no disponible ($reason; fallback HTTP ${response.code()})"
+                        "Manifest no disponible ($reason; fallback HTTP ${response.code})"
                     )
                 }
                 val bodyText = response.body!!.string()
