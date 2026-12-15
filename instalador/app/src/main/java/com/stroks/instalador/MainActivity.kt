@@ -6,11 +6,15 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.stroks.instalador.di.ServiceLocator
@@ -23,6 +27,7 @@ import com.stroks.instalador.ui.FirstRunScreen
 import com.stroks.instalador.ui.HomeScreen
 import com.stroks.instalador.ui.InstaladorTheme
 import com.stroks.instalador.ui.InstaladorViewModel
+import com.stroks.instalador.ui.SettingsScreen
 
 /**
  * Activity principal (leanback + launcher normal).
@@ -63,14 +68,28 @@ class MainActivity : ComponentActivity() {
         setContent {
             InstaladorTheme {
                 val firstRunDone by viewModel.firstRunDone.collectAsState()
-                when (firstRunDone) {
-                    null -> {
+                var showSettings by remember { mutableStateOf(false) }
+                // Atrás desde Ajustes vuelve a Home, nunca sale de la app
+                // ni deja el foco atrapado en la pantalla de ajustes.
+                BackHandler(enabled = showSettings) { showSettings = false }
+                when {
+                    firstRunDone == null -> {
                         // Esperando a DataStore; no mostrar nada aún.
                     }
-                    false -> FirstRunScreen(viewModel = viewModel)
-                    true -> HomeScreen(
+                    firstRunDone == false -> FirstRunScreen(viewModel = viewModel)
+                    showSettings -> SettingsScreen(
                         viewModel = viewModel,
+                        onBack = { showSettings = false },
+                        onRequestNotificationPermission = {
+                            requestNotificationPermission(force = true)
+                        },
+                        onRequestInstallPermission = { ensureInstallPermission(force = true) },
                         onRequestBatteryExclusion = { requestBatteryExclusion() }
+                    )
+                    else -> HomeScreen(
+                        viewModel = viewModel,
+                        onRequestBatteryExclusion = { requestBatteryExclusion() },
+                        onOpenSettings = { showSettings = true }
                     )
                 }
             }
@@ -112,20 +131,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun requestNotificationPermission() {
+    private fun requestNotificationPermission(force: Boolean = false) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
                 this, Manifest.permission.POST_NOTIFICATIONS
             ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) {
+            if (!granted || force) {
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
     }
 
-    private fun ensureInstallPermission() {
+    private fun ensureInstallPermission(force: Boolean = false) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            if (!packageManager.canRequestPackageInstalls()) {
+            if (force || !packageManager.canRequestPackageInstalls()) {
                 installPermissionLauncher.launch(
                     Intent(this, InstallPermissionActivity::class.java)
                 )
@@ -137,6 +156,12 @@ class MainActivity : ComponentActivity() {
         if (!BatteryOptimizationHelper.isIgnoringBatteryOptimizations(this)) {
             batteryLauncher.launch(
                 BatteryOptimizationHelper.requestIgnoreBatteryOptimizationsIntent(this)
+            )
+        } else {
+            // Ya está excluida: «Revisar» en Ajustes abre la pantalla
+            // de batería del sistema por si se quiere comprobar.
+            batteryLauncher.launch(
+                BatteryOptimizationHelper.openBatterySettingsIntent(this)
             )
         }
     }
