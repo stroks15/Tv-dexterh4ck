@@ -38,14 +38,28 @@ class MonitorService : Service() {
         const val ACTION_START = "com.stroks.instalador.action.START"
         const val ACTION_STOP = "com.stroks.instalador.action.STOP"
 
+        /**
+         * Arranca el servicio sin crashear si Android no lo permite.
+         * Desde Android 12 (API 31) arrancar un foreground service desde
+         * segundo plano lanza ForegroundServiceStartNotAllowedException,
+         * que hereda de IllegalStateException; capturar la genérica
+         * mantiene compatibilidad con minSdk 21. Si no se puede arrancar
+         * ahora, WorkManager/AlarmManager y la próxima apertura de la
+         * app lo reintentan.
+         */
         fun start(context: Context) {
             val intent = Intent(context, MonitorService::class.java).apply {
                 action = ACTION_START
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            } catch (e: IllegalStateException) {
+                // ForegroundServiceStartNotAllowedException (API 31+) u
+                // otro IllegalStateException de arranque: no crashear.
             }
         }
     }

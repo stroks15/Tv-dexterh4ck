@@ -63,7 +63,12 @@ class BootReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        MonitorService.start(context)
+        try {
+            MonitorService.start(context)
+        } catch (e: IllegalStateException) {
+            // Android 12+ puede prohibir el foreground service desde
+            // segundo plano: no crashear y seguir con los respaldos.
+        }
         MonitorWorker.enqueue(context)
         scheduleAlarm(context)
     }

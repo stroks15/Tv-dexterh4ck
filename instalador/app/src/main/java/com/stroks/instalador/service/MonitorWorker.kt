@@ -42,9 +42,18 @@ class MonitorWorker(
     }
 
     override suspend fun doWork(): Result {
-        return try {
-            // Asegurar que el servicio en primer plano esté vivo.
+        // Intentar asegurar que el servicio en primer plano esté vivo.
+        // Desde segundo plano Android 12+ puede prohibirlo
+        // (ForegroundServiceStartNotAllowedException, subclase de
+        // IllegalStateException): eso NO debe convertir este worker en
+        // un reintento infinito, así que se captura aparte y se hace
+        // igualmente la comprobación del manifest desde aquí.
+        try {
             MonitorService.start(applicationContext)
+        } catch (e: IllegalStateException) {
+            // Sin servicio por ahora; la comprobación de abajo sigue.
+        }
+        return try {
             val result = ServiceLocator.repository(applicationContext).refresh()
             if (result is ManifestResult.Error) Result.retry() else Result.success()
         } catch (e: Exception) {
