@@ -12,7 +12,13 @@ class InstaladorApp : Application() {
         NotificationHelper.createChannels(this)
         // Arrancar el monitoreo persistente y su respaldo de WorkManager
         // nada más abrir la app (BootReceiver lo hace al encender el equipo).
-        MonitorService.start(this)
+        try {
+            MonitorService.start(this)
+        } catch (e: IllegalStateException) {
+            // Android 12+ puede prohibir arrancar el foreground service
+            // si el proceso nació en segundo plano (WorkManager/receiver):
+            // no crashear; el worker periódico lo reintentará.
+        }
         MonitorWorker.enqueue(this)
     }
 }
