@@ -12,7 +12,10 @@ android {
         applicationId = "com.stroks.admin"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
+        // En GitHub Actions llega -PappVersionCode=<run_number> para que
+        // cada compilación tenga versionCode mayor y el Instalador
+        // detecte la actualización; en local, 1.
+        versionCode = project.findProperty("appVersionCode")?.toString()?.toIntOrNull() ?: 1
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
