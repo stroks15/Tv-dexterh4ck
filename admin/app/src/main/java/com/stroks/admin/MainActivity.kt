@@ -1,15 +1,26 @@
 package com.stroks.admin
 
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -18,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -31,6 +41,7 @@ import com.stroks.admin.ui.AppsListScreen
 import com.stroks.admin.ui.HistoryScreen
 import com.stroks.admin.ui.LoginScreen
 import com.stroks.admin.ui.PanelAdminTheme
+import com.stroks.admin.ui.SettingsScreen
 import com.stroks.admin.ui.UploadScreen
 import com.stroks.admin.viewmodel.AdminViewModel
 import com.stroks.admin.viewmodel.UploadViewModel
@@ -40,6 +51,7 @@ sealed class Screen {
     object List : Screen()
     object Upload : Screen()
     object History : Screen()
+    object Settings : Screen()
 }
 
 class MainActivity : ComponentActivity() {
@@ -56,15 +68,8 @@ class MainActivity : ComponentActivity() {
         historyStore = HistoryStore(applicationContext)
         apkParser = ApkParser(applicationContext)
 
-        // POST_NOTIFICATIONS (Android 13+): solo se pide si hiciera falta;
-        // esta app no envía notificaciones propias, pero el permiso está
-        // declarado en el manifest por si se añade aviso de subida.
-        if (android.os.Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1001)
-        }
+        // Sin petición de notificaciones: la app no envía avisos propios
+        // y el permiso ya no está declarado en el manifest.
 
         setContent {
             PanelAdminTheme {
@@ -135,20 +140,67 @@ private fun AdminApp(
         return
     }
 
+    // Atrás vuelve a Lista desde cualquier otra pestaña; solo desde
+    // Lista el botón Atrás sale de la app.
+    BackHandler(enabled = screen != Screen.List) { screen = Screen.List }
+
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = screen == Screen.List,
+                    onClick = { screen = Screen.List },
+                    icon = { Icon(Icons.Default.Apps, contentDescription = "Lista") },
+                    label = { Text("Lista") }
+                )
+                NavigationBarItem(
+                    selected = screen == Screen.Upload,
+                    onClick = {
+                        if (screen != Screen.Upload) uploadViewModel.reset()
+                        screen = Screen.Upload
+                    },
+                    icon = { Icon(Icons.Default.Upload, contentDescription = "Subir") },
+                    label = { Text("Subir") }
+                )
+                NavigationBarItem(
+                    selected = screen == Screen.History,
+                    onClick = {
+                        adminViewModel.loadCommits()
+                        screen = Screen.History
+                    },
+                    icon = { Icon(Icons.Default.History, contentDescription = "Historial") },
+                    label = { Text("Historial") }
+                )
+                NavigationBarItem(
+                    selected = screen == Screen.Settings,
+                    onClick = { screen = Screen.Settings },
+                    icon = { Icon(Icons.Default.Settings, contentDescription = "Ajustes") },
+                    label = { Text("Ajustes") }
+                )
+            }
+        }
+    ) { padding ->
     when (screen) {
         Screen.List -> AppsListScreen(
             state = adminState,
             login = login,
             onRefresh = { adminViewModel.refresh() },
-            onUpload = { uploadViewModel.reset(); screen = Screen.Upload },
-            onHistory = { adminViewModel.loadCommits(); screen = Screen.History },
             onDelete = { adminViewModel.deleteApp(it) },
-            onLogout = { adminViewModel.logout() },
+            modifier = Modifier.padding(padding),
         )
         Screen.History -> HistoryScreen(
             commits = adminState.commits,
             localHistory = adminState.localHistory,
-            onBack = { screen = Screen.List },
+            modifier = Modifier.padding(padding),
+        )
+        Screen.Settings -> SettingsScreen(
+            login = login,
+            canWrite = adminState.canWrite,
+            onLogout = {
+                adminViewModel.logout()
+                screen = Screen.List
+            },
+            modifier = Modifier.padding(padding),
         )
         Screen.Upload -> {
             val pickApk = rememberLauncherForActivityResult(
@@ -166,9 +218,10 @@ private fun AdminApp(
                 onSelectExisting = { uploadViewModel.setSelectedExisting(it) },
                 onConfirmSignature = { uploadViewModel.confirmSignature() },
                 onUpload = { uploadViewModel.upload { adminViewModel.refresh() } },
-                onBack = { screen = Screen.List },
+                modifier = Modifier.padding(padding),
             )
         }
+    }
     }
 }
 
