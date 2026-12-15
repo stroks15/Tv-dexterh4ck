@@ -2,6 +2,7 @@ package com.stroks.instalador.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,9 +25,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import androidx.tv.foundation.lazy.list.TvLazyColumn
 import androidx.tv.foundation.lazy.list.items
@@ -42,8 +48,15 @@ import com.stroks.instalador.model.AppStatus
 fun HomeScreen(
     viewModel: InstaladorViewModel,
     onRequestBatteryExclusion: () -> Unit,
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    // Foco inicial al abrir: primer botón de la fila superior, para que
+    // el D-pad tenga un punto de partida visible sin buscar el foco.
+    val initialFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        runCatching { initialFocusRequester.requestFocus() }
+    }
     val apps by viewModel.apps.collectAsState()
     val screenState by viewModel.screenState.collectAsState()
     val downloadProgress by viewModel.downloadProgress.collectAsState()
@@ -66,8 +79,13 @@ fun HomeScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            TvButton(text = "Actualizar lista", onClick = { viewModel.refresh() })
+            TvButton(
+                text = "Actualizar lista",
+                onClick = { viewModel.refresh() },
+                modifier = Modifier.focusRequester(initialFocusRequester)
+            )
             TvButton(text = "Batería: no optimizar", onClick = onRequestBatteryExclusion)
+            TvButton(text = "Ajustes", onClick = onOpenSettings)
         }
         Spacer(modifier = Modifier.height(24.dp))
 
@@ -147,26 +165,53 @@ private fun AppRow(
         installStatus == InstallStatus.INSTALLING ||
         installStatus == InstallStatus.WAITING_USER
 
+    // La fila completa es enfocable y pulsable con el control: al
+    // recibir foco (ella o su botón) se marca con borde y escala, y
+    // OK ejecuta la acción principal (instalar/actualizar/abrir).
+    val rowInteractionSource = remember { MutableInteractionSource() }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(SurfaceDark)
             .tvFocusable(isFocused)
-            .onFocusChanged { isFocused = it.isFocused }
+            .onFocusChanged { isFocused = it.hasFocus }
+            .clickable(
+                interactionSource = rowInteractionSource,
+                indication = null
+            ) {
+                when (model.status) {
+                    AppStatus.INSTALLED_UP_TO_DATE -> onOpen()
+                    else -> if (!isBusy) onInstall()
+                }
+            }
             .padding(20.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (entry.iconUrl.isNotBlank()) {
-                AsyncImage(
-                    model = entry.iconUrl,
-                    contentDescription = entry.appName,
-                    contentScale = ContentScale.Fit,
+            var iconFailed by remember(entry.iconUrl) { mutableStateOf(false) }
+            if (entry.iconUrl.isNotBlank() && !iconFailed) {
+                // Placeholder SurfaceMuted mientras carga; si la carga
+                // falla, se muestra el fallback con la inicial de abajo.
+                Box(
                     modifier = Modifier
                         .size(96.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(SurfaceMuted)
-                )
+                        .background(SurfaceMuted),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = entry.appName.take(1).uppercase(),
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = TextSecondary
+                    )
+                    AsyncImage(
+                        model = entry.iconUrl,
+                        contentDescription = entry.appName,
+                        contentScale = ContentScale.Fit,
+                        onError = { iconFailed = true },
+                        modifier = Modifier.size(96.dp)
+                    )
+                }
             } else {
                 Box(
                     modifier = Modifier
@@ -196,17 +241,14 @@ private fun AppRow(
                             Text(
                                 text = badgeText,
                                 color = Color.Black,
-                                style = MaterialTheme.typography.labelLarge
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(text = statusLabel, style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    text = entry.packageName,
-                    style = MaterialTheme.typography.bodyMedium
-                )
                 if (installMessage.isNotBlank() && installStatus != InstallStatus.IDLE) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(

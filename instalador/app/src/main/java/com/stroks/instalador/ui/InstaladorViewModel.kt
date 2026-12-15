@@ -15,6 +15,8 @@ import com.stroks.instalador.model.AppEntry
 import com.stroks.instalador.model.AppStatus
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -55,6 +57,17 @@ class InstaladorViewModel(application: Application) : AndroidViewModel(applicati
 
     private val _firstRunRunning = MutableStateFlow(false)
     val firstRunRunning: StateFlow<Boolean> = _firstRunRunning.asStateFlow()
+
+    /** Intervalo de revisión elegido en Ajustes (segundos). */
+    val pollIntervalSeconds: StateFlow<Long> = settings.pollIntervalSeconds
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 45L)
+
+    /** Última comprobación del manifest (millis, 0 = nunca). */
+    val lastCheckMillis: StateFlow<Long> = settings.lastCheckMillis
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
+
+    /** packageNames con descarga/instalación en curso (guarda anti-doble). */
+    private val installingPackages = mutableSetOf<String>()
 
     init {
         viewModelScope.launch {
@@ -106,9 +119,22 @@ class InstaladorViewModel(application: Application) : AndroidViewModel(applicati
         getApplication<Application>().startActivity(intent)
     }
 
-    /** Descarga (con verificación SHA-256) e instala una app del manifest. */
+    /**
+     * Descarga (con verificación SHA-256) e instala una app del manifest.
+     * Guarda anti-doble-instalación: si esa app ya se está descargando o
+     * instalando (doble toque, o notificación + toque manual), el toque
+     * repetido se ignora en vez de lanzar una segunda descarga sobre el
+     * mismo archivo y una segunda sesión de PackageInstaller.
+     */
     fun installApp(entry: AppEntry) {
+        val currentStatus = installer.stateFor(entry.packageName).status
+        val alreadyBusy = currentStatus == InstallStatus.DOWNLOADING ||
+            currentStatus == InstallStatus.VERIFYING ||
+            currentStatus == InstallStatus.INSTALLING ||
+            currentStatus == InstallStatus.WAITING_USER
+        if (alreadyBusy || !installingPackages.add(entry.packageName)) return
         viewModelScope.launch {
+          try {
             installer.setState(
                 entry.packageName,
                 InstallState(InstallStatus.DOWNLOADING, 0f, "Descargando ${entry.appName}…")
@@ -168,6 +194,9 @@ class InstaladorViewModel(application: Application) : AndroidViewModel(applicati
                     }
                 }
             }
+          } finally {
+            installingPackages.remove(entry.packageName)
+          }
         }
     }
 
@@ -258,6 +287,25 @@ class InstaladorViewModel(application: Application) : AndroidViewModel(applicati
         // Timeout esperando la instalación: cuenta como fallo del
         // primer uso para no marcarlo como hecho.
         return InstallStatus.FAILED
+    }
+
+    /** Guarda el intervalo de revisión elegido en Ajustes. */
+    fun setPollIntervalSeconds(seconds: Long) {
+        viewModelScope.launch { settings.setPollIntervalSeconds(seconds) }
+    }
+
+    /**
+     * Restablece el primer uso desde Ajustes: limpia firstRunDone y la
+     * app vuelve a la pantalla de primer uso, que instala solo lo que
+     * falte (salta las apps al día, el propio Instalador y el Admin).
+     */
+    fun resetFirstRun() {
+        viewModelScope.launch {
+            settings.setFirstRunDone(false)
+            _firstRunProgress.value = 0f
+            _firstRunCurrentApp.value = ""
+            _firstRunDone.value = false
+        }
     }
 
     fun markFirstRunSkipped() {

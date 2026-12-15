@@ -2,14 +2,21 @@
 
 package com.stroks.instalador.ui
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,7 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -92,7 +98,8 @@ fun InstaladorTheme(content: @Composable () -> Unit) {
 
 /**
  * Botón para TV: foco visible con borde amarillo de 4dp y escala 1.05,
- * navegable con D-pad (focusable).
+ * navegable con D-pad. El Button de tv-material ya es enfocable; no se
+ * añade Modifier.focusable encima para no crear doble parada de foco.
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -111,7 +118,6 @@ fun TvButton(
         interactionSource = interactionSource,
         modifier = modifier
             .scale(scale)
-            .focusable(enabled = enabled)
             .then(
                 if (isFocused) {
                     Modifier.border(
@@ -146,20 +152,44 @@ fun TvProgressBar(
     progress: Float?,
     modifier: Modifier = Modifier
 ) {
-    val fraction = (progress ?: 0.3f).coerceIn(0f, 1f)
     Box(
         modifier = modifier
             .height(12.dp)
             .clip(RoundedCornerShape(6.dp))
             .background(SurfaceMuted)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(fraction)
-                .height(12.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(FocusYellow)
-        )
+        if (progress != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(progress.coerceIn(0f, 1f))
+                    .height(12.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(FocusYellow)
+            )
+        } else {
+            // Indeterminada animada: un segmento que recorre la barra,
+            // para que no parezca congelada mientras carga/descarga.
+            val transition = rememberInfiniteTransition(label = "tvProgressIndeterminate")
+            val offsetFraction by transition.animateFloat(
+                initialValue = -0.35f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 1200, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "tvProgressOffset"
+            )
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .offset(x = maxWidth * offsetFraction)
+                        .fillMaxWidth(0.35f)
+                        .height(12.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(FocusYellow)
+                )
+            }
+        }
     }
 }
 
