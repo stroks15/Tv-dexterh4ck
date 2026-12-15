@@ -76,7 +76,7 @@ dependencies {
     implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
 
     // kotlinx-serialization
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
 
     // Coil for icons (from iconUrl / raw.githubusercontent.com)
     implementation("io.coil-kt:coil-compose:2.7.0")
