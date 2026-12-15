@@ -41,6 +41,10 @@ class SettingsStore(private val context: Context) {
         it[KEY_POLL_INTERVAL_SECONDS] ?: 45L
     }
 
+    val lastCheckMillis: Flow<Long> = context.dataStore.data.map {
+        it[KEY_LAST_CHECK] ?: 0L
+    }
+
     suspend fun isFirstRunDone(): Boolean = firstRunDone.first()
 
     suspend fun setFirstRunDone(done: Boolean) {
@@ -73,7 +77,8 @@ class SettingsStore(private val context: Context) {
     }
 
     suspend fun setPollIntervalSeconds(seconds: Long) {
-        val clamped = seconds.coerceIn(30L, 60L)
+        // Opciones de Ajustes: 30 s, 45 s, 1 min y 5 min.
+        val clamped = seconds.coerceIn(30L, 300L)
         context.dataStore.edit { it[KEY_POLL_INTERVAL_SECONDS] = clamped }
     }
 
