@@ -30,6 +30,7 @@ class SettingsStore(private val context: Context) {
         private val KEY_SEEN_PACKAGES = stringPreferencesKey("seen_packages_csv")
         private val KEY_SEEN_VERSIONS = stringPreferencesKey("seen_versions_csv")
         private val KEY_POLL_INTERVAL_SECONDS = longPreferencesKey("poll_interval_seconds")
+        private val KEY_MANIFEST_JSON = stringPreferencesKey("manifest_json")
     }
 
     val firstRunDone: Flow<Boolean> = context.dataStore.data.map {
@@ -52,6 +53,16 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { prefs ->
             if (etag == null) prefs.remove(KEY_ETAG) else prefs[KEY_ETAG] = etag
         }
+    }
+
+    /** Último manifest conocido en JSON, para restaurar la lista al
+     *  reiniciar sin depender de que GitHub responda 200 (con ETag
+     *  guardado respondería 304 y la lista quedaría vacía). */
+    suspend fun getManifestJson(): String? =
+        context.dataStore.data.first()[KEY_MANIFEST_JSON]
+
+    suspend fun saveManifestJson(json: String) {
+        context.dataStore.edit { it[KEY_MANIFEST_JSON] = json }
     }
 
     suspend fun getLastCheckMillis(): Long =

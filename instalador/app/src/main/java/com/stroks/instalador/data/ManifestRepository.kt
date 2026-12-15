@@ -8,6 +8,7 @@ import com.stroks.instalador.model.statusAgainst
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okhttp3.Request
 import java.io.IOException
@@ -47,10 +48,32 @@ class ManifestRepository(context: Context) {
 
     /** Descarga el manifest (ETag) y refresca la lista comparada. */
     suspend fun refresh(): ManifestResult {
+        // Tras reiniciar el proceso el manifest en memoria es null:
+        // restaurar el último conocido guardado en DataStore para que la
+        // lista no salga vacía mientras llega la respuesta de red.
+        if (_manifest.value == null) {
+            val savedJson = try { settings.getManifestJson() } catch (e: Exception) { null }
+            if (!savedJson.isNullOrBlank()) {
+                try {
+                    _manifest.value = json.decodeFromString<ManifestFile>(savedJson)
+                    refreshComparison()
+                } catch (e: Exception) {
+                    // JSON guardado corrupto: se ignora y se descarga de nuevo.
+                }
+            }
+        }
         val result = fetchManifest()
         when (result) {
             is ManifestResult.Changed -> {
                 _manifest.value = result.manifest
+                // Persistir junto al ETag: sin esto, tras reiniciar GitHub
+                // respondería 304 y no habría manifest que mostrar.
+                try {
+                    settings.saveManifestJson(json.encodeToString(result.manifest))
+                } catch (e: Exception) {
+                    // Si no se puede guardar, la guarda de ETag de
+                    // fetchManifest() evita igualmente la lista vacía.
+                }
                 settings.saveLastCheckMillis(System.currentTimeMillis())
                 refreshComparison()
             }
@@ -82,7 +105,10 @@ class ManifestRepository(context: Context) {
     }
 
     private suspend fun fetchManifest(): ManifestResult {
-        val etag = settings.getEtag()
+        // No mandar If-None-Match si no hay manifest en memoria: GitHub
+        // respondería 304 (sin cambios) y la lista quedaría vacía para
+        // siempre tras reiniciar la TV o matar el proceso.
+        val etag = if (_manifest.value != null) settings.getEtag() else null
         return try {
             val response = api.getManifest(ifNoneMatch = etag)
             when {
