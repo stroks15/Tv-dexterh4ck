@@ -53,6 +53,10 @@ fun rawUrl(path: String): String =
 fun mediaUrl(path: String): String =
     "https://media.githubusercontent.com/media/$GITHUB_OWNER/$GITHUB_REPO/$GITHUB_BRANCH/$path"
 
+/** Bytes -> "19.2 MB" con un decimal, para mensajes de subida. */
+fun formatMb(bytes: Long): String =
+    String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+
 fun nowIsoUtc(): String {
     val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
     fmt.timeZone = TimeZone.getTimeZone("UTC")
@@ -119,9 +123,9 @@ class GitHubRepository(private val api: GitHubApi) {
         isUpdate: Boolean,
         displayAppName: String? = null,
     ): Result<AppEntry> {
-        _uploadState.value = UploadState.Running("Leyendo manifest…")
+        _uploadState.value = UploadState.Running("Paso 1 de 4: preparando y leyendo el manifest…")
         if (info.sizeBytes > GITHUB_MAX_FILE_BYTES) {
-            val msg = "La APK pesa ${info.sizeBytes / (1024 * 1024)} MB y supera el límite de 100 MB " +
+            val msg = "La APK pesa ${formatMb(info.sizeBytes)} y supera el límite de 100 MB " +
                 "de la API de contenidos de GitHub. Súbela como Release (releases) y actualiza el manifest manualmente."
             _uploadState.value = UploadState.Error(msg)
             return Result.failure(IllegalStateException(msg))
@@ -130,15 +134,16 @@ class GitHubRepository(private val api: GitHubApi) {
             val (manifest, manifestSha) = retryWithBackoff { getManifest().getOrThrow() }
 
             val apkPath = "$APKS_DIR/${info.canonicalFileName}"
-            _uploadState.value = UploadState.Running(
-                "Subiendo APK…",
-                UploadProgress(0, info.sizeBytes),
-            )
-            // PUT contents: el cuerpo es JSON con el contenido Base64. Para
-            // archivos <100 MB va directo en una sola llamada. El progreso
-            // real de red lo da OkHttp; aquí se reporta antes/después.
+            // PUT contents: el cuerpo es JSON con el contenido Base64 y va
+            // en una sola llamada. Retrofit no reporta los bytes enviados
+            // de un @Body serializado, así que no se inventa un porcentaje:
+            // se muestra el paso actual con barra indeterminada. El
+            // progreso real exigiría un RequestBody que cuente bytes y
+            // reescribir esta llamada; queda documentado como pendiente.
             val apkBytes = apkFile.readBytes()
-            _uploadState.value = UploadState.Running("Subiendo APK…", UploadProgress(apkBytes.size / 2L, info.sizeBytes))
+            _uploadState.value = UploadState.Running(
+                "Paso 2 de 4: subiendo APK (${formatMb(info.sizeBytes)})…"
+            )
             val existingApkSha = existingFileSha(apkPath)
             api.createOrUpdateFile(
                 path = apkPath,
@@ -149,11 +154,10 @@ class GitHubRepository(private val api: GitHubApi) {
                     sha = existingApkSha,
                 ),
             ).requireSuccess()
-            _uploadState.value = UploadState.Running("Subiendo APK…", UploadProgress(info.sizeBytes, info.sizeBytes))
 
             var iconUrl = manifest.find(info.packageName)?.iconUrl.orEmpty()
             if (info.iconBytes != null) {
-                _uploadState.value = UploadState.Running("Subiendo icono…")
+                _uploadState.value = UploadState.Running("Paso 3 de 4: subiendo icono…")
                 val iconPath = "$ICONS_DIR/${info.packageName}.png"
                 val existingIconSha = existingFileSha(iconPath)
                 api.createOrUpdateFile(
@@ -167,7 +171,7 @@ class GitHubRepository(private val api: GitHubApi) {
                 iconUrl = rawUrl(iconPath)
             }
 
-            _uploadState.value = UploadState.Running("Actualizando manifest.json…")
+            _uploadState.value = UploadState.Running("Paso 4 de 4: actualizando manifest.json…")
             val entry = AppEntry(
                 packageName = info.packageName,
                 appName = displayAppName?.takeIf { it.isNotBlank() } ?: info.appName,
