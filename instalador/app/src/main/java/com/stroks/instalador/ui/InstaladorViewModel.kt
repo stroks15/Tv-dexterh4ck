@@ -171,7 +171,17 @@ class InstaladorViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    /** Primer uso: descarga e instala TODAS las apps del manifest, en orden. */
+    /**
+     * Primer uso: descarga e instala las apps del manifest que hagan
+     * falta, en orden. Se saltan:
+     *  - las ya instaladas y al día (INSTALLED_UP_TO_DATE),
+     *  - el propio Instalador (reinstalarse a sí mismo mata el proceso
+     *    a mitad del primer uso y el ciclo se repetiría al reabrir),
+     *  - el Panel Admin (com.stroks.admin es app de teléfono; sigue
+     *    visible en la lista para instalarla a mano si se quiere).
+     * Si alguna instalación falla o queda esperando confirmación del
+     * usuario, NO se marca el primer uso como hecho.
+     */
     fun startFirstRun() {
         if (_firstRunRunning.value) return
         viewModelScope.launch {
@@ -182,42 +192,72 @@ class InstaladorViewModel(application: Application) : AndroidViewModel(applicati
                 delay(500)
                 waited++
             }
-            val entries = repository.apps.value.map { it.entry }
-            if (entries.isEmpty()) {
+            val ownPackageName = getApplication<Application>().packageName
+            val allModels = repository.apps.value
+            val toInstall = allModels.filter { model ->
+                model.status != AppStatus.INSTALLED_UP_TO_DATE &&
+                    model.entry.packageName != ownPackageName &&
+                    model.entry.packageName != "com.stroks.admin"
+            }.map { it.entry }
+            if (allModels.isEmpty()) {
                 _firstRunRunning.value = false
                 return@launch
             }
-            entries.forEachIndexed { index, entry ->
+            var anyFailure = false
+            var waitingUser = false
+            for ((index, entry) in toInstall.withIndex()) {
                 _firstRunCurrentApp.value = entry.appName
-                installAppAndWait(entry)
-                _firstRunProgress.value = (index + 1).toFloat() / entries.size.toFloat()
+                when (installAppAndWait(entry)) {
+                    InstallStatus.SUCCESS -> Unit
+                    InstallStatus.WAITING_USER -> {
+                        // La confirmación del sistema está en pantalla y la
+                        // arquitectura actual no avisa cuándo se resuelve:
+                        // se detiene aquí el primer uso SIN marcarlo hecho y
+                        // el resto queda para instalar desde la lista, en
+                        // vez de apilar diálogos del sistema uno tras otro.
+                        waitingUser = true
+                        break
+                    }
+                    else -> anyFailure = true
+                }
+                _firstRunProgress.value =
+                    (index + 1).toFloat() / toInstall.size.toFloat()
             }
-            settings.setFirstRunDone(true)
-            settings.addSeenPackages(entries.map { it.packageName })
-            entries.forEach { settings.saveSeenVersion(it.packageName, it.versionCode) }
-            _firstRunDone.value = true
+            if (!anyFailure && !waitingUser) {
+                settings.setFirstRunDone(true)
+                settings.addSeenPackages(allModels.map { it.entry.packageName })
+                allModels.forEach {
+                    settings.saveSeenVersion(it.entry.packageName, it.entry.versionCode)
+                }
+                _firstRunDone.value = true
+            }
             _firstRunRunning.value = false
             repository.refreshComparison()
         }
     }
 
-    /** Instala una app y espera hasta que su estado sea terminal (o timeout). */
-    private suspend fun installAppAndWait(entry: AppEntry) {
+    /**
+     * Instala una app y espera hasta que su estado sea terminal (o
+     * timeout). Devuelve el estado final para que el primer uso sepa si
+     * hubo fallo o si quedó esperando confirmación del usuario.
+     */
+    private suspend fun installAppAndWait(entry: AppEntry): InstallStatus {
         installApp(entry)
         var waited = 0
         while (waited < 120) {
             val state = installer.stateFor(entry.packageName)
             if (state.status == InstallStatus.SUCCESS ||
-                state.status == InstallStatus.FAILED
+                state.status == InstallStatus.FAILED ||
+                state.status == InstallStatus.WAITING_USER
             ) {
-                // WAITING_USER necesita confirmación manual: no bloquear el
-                // resto del primer uso esperando al usuario.
-                return
+                return state.status
             }
-            if (state.status == InstallStatus.WAITING_USER) return
             delay(1000)
             waited++
         }
+        // Timeout esperando la instalación: cuenta como fallo del
+        // primer uso para no marcarlo como hecho.
+        return InstallStatus.FAILED
     }
 
     fun markFirstRunSkipped() {
